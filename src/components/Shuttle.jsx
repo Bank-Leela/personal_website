@@ -37,6 +37,7 @@ import { launch, makeBody, makeWorld, substep } from "./shuttlePhysics";
 
 const SMASH_KMH = 500; // near the fastest smash ever recorded
 const MAX_THROW_KMH = 500; // a thrown shuttle cannot beat the hardest smash
+const MIN_THROW_KMH = 15; // slower than this it was put down, not thrown
 const THROW_GAIN = 4.2; // pointer speed to shuttle speed
 const SLEEP_MS = 0.25; // m/s below which it counts as at rest
 const SLEEP_SPIN = 0.5; // rad/s below which it counts as no longer turning
@@ -124,13 +125,20 @@ function wordRangeAt(x, y) {
   return null;
 }
 
-export default function Shuttle({ smashToken = 0, court }) {
+/**
+ * `onShot` hears every shot as it leaves, smashed or thrown, with its speed in
+ * km/h, for the page's speed gun.
+ */
+export default function Shuttle({ smashToken = 0, court, onShot }) {
   const canvasRef = useRef(null);
   const artRef = useRef(null);
   const modelCanvasRef = useRef(null);
   const trailColorRef = useRef("#ff4d1f");
   const smashRef = useRef(null);
   const repaintRef = useRef(null);
+  // Read when a shot leaves, so a new callback never restarts the simulation.
+  const onShotRef = useRef(onShot);
+  onShotRef.current = onShot;
 
   /*
    * The streak's colour is read from the stylesheet rather than passed in, so
@@ -533,6 +541,10 @@ export default function Shuttle({ smashToken = 0, court }) {
       samples.length = 0;
       launch(shuttle);
       wake();
+      // Velocities are px per second of the shuttle's own clock, which stand
+      // for real metres per second at the court's scale.
+      const kmh = (Math.hypot(shuttle.vx, shuttle.vy) / world.ppm) * 3.6;
+      if (kmh >= MIN_THROW_KMH) onShotRef.current?.({ kind: "throw", kmh });
     };
 
     // A touch that has picked up the shuttle must not also scroll the pane
@@ -575,6 +587,7 @@ export default function Shuttle({ smashToken = 0, court }) {
       trail = [];
       launch(shuttle);
       wake();
+      onShotRef.current?.({ kind: "smash", kmh: SMASH_KMH });
     };
 
     resize();

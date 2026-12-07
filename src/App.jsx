@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, MotionConfig, motion, useReducedMotion } from "motion/react";
 import Court from "./components/Court";
 import Shuttle from "./components/Shuttle";
 
@@ -42,6 +42,9 @@ const RECORD = [
     company: "Digital Health Center, Chulalongkorn University",
     role: "Software Developer",
     period: "2026",
+    // The one figure a broadcast would put up for each role, taken from its
+    // own description.
+    stat: { value: "98.7%", label: "agreement across 82 trainees" },
     description:
       "A constraint-solver dispatch platform running the Faculty of Medicine’s 6-driver fleet in daily production. Also a camera-based CPR coach on pose estimation, 98.7% agreement across 82 trainees.",
   },
@@ -51,6 +54,7 @@ const RECORD = [
     company: "King Mongkut’s Institute of Technology Ladkrabang",
     role: "Research Assistant",
     period: "2024 to 2025",
+    stat: { value: "IEEE", label: "published in Xplore" },
     description: (
       <>
         A reservoir flood-monitoring system streaming water level and flow velocity from dam
@@ -66,6 +70,7 @@ const RECORD = [
     company: "ODDS-Thailand",
     role: "Software Engineering Intern",
     period: "2024",
+    stat: { value: "20M", label: "entries queried faster" },
     description:
       "Responsive UI for a $300M financial platform, and query optimisation on a 20M-entry MongoDB cluster.",
     link: "https://odds.team/",
@@ -74,6 +79,7 @@ const RECORD = [
     company: "NurseMetrics",
     role: "Lead Developer",
     period: "2023 to 2024",
+    stat: { value: "70%", label: "less time reporting" },
     description:
       "A KPI tracking app on Google Apps Script that automated data entry and cut reporting time by 70%.",
   },
@@ -151,6 +157,16 @@ const ABOUT = [
   { label: "Based", value: "Waterloo and Bangkok." },
 ];
 
+/* The figures a broadcast puts up beside a player's name, all counted from the
+   page itself. One-word labels, so the four hold one line in a half court; the
+   paragraph above already says which class and which paper. */
+const SERVE_STATS = [
+  { value: "’30", label: "Class" },
+  { value: RECORD.length, label: "Roles" },
+  { value: BUILDS.length, label: "Builds" },
+  { value: 1, label: "Paper" },
+];
+
 const MUSIC = [
   { genre: "Thai-pop", href: "https://open.spotify.com/track/34XtsYtOE2XUlgF8Iv2WUz" },
   { genre: "Japanese-pop", href: "https://open.spotify.com/track/1FOhzA4qQiyVnzVYt1KcgN" },
@@ -158,9 +174,63 @@ const MUSIC = [
   { genre: "Hip-hop", href: "https://open.spotify.com/track/0y9uTzK9cNKSAEHnpeRG8C" },
 ];
 
+/* Line icons for the Off Court cards, on one 24px grid with one stroke weight.
+   Each sits beside its own heading, so they are decoration to a screen reader. */
+function Icon({ children }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      aria-hidden="true"
+      className="h-5 w-5 shrink-0 fill-none stroke-current"
+      strokeWidth="1.6"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      {children}
+    </svg>
+  );
+}
+
+function ShuttlecockIcon() {
+  return (
+    <Icon>
+      <path d="M9.5 17.5h5v1.25a2.5 2.5 0 0 1-5 0z" />
+      <path d="M10 17.5 5.5 4.5M12 17.5V4M14 17.5l4.5-13M5.5 4.5c4.3-.9 8.7-.9 13 0M7.75 11h8.5" />
+    </Icon>
+  );
+}
+
+function GamepadIcon() {
+  return (
+    <Icon>
+      <path d="M6 8h12a4 4 0 0 1 3.9 3.1l.8 3.6a2.6 2.6 0 0 1-4.5 2.3L16 15.2H8l-2.2 1.8a2.6 2.6 0 0 1-4.5-2.3l.8-3.6A4 4 0 0 1 6 8z" />
+      <path d="M7 11.6h3M8.5 10.1v3M15.5 11h.01M17.5 12.6h.01" />
+    </Icon>
+  );
+}
+
+function BookIcon() {
+  return (
+    <Icon>
+      <path d="M12 8.5V20M12 8.5a4 4 0 0 0-4-3H3v12.5h5a4 4 0 0 1 4 2 4 4 0 0 1 4-2h5V5.5h-5a4 4 0 0 0-4 3z" />
+    </Icon>
+  );
+}
+
+function MusicIcon() {
+  return (
+    <Icon>
+      <path d="M9 18V5l12-2v13" />
+      <circle cx="6" cy="18" r="3" />
+      <circle cx="18" cy="16" r="3" />
+    </Icon>
+  );
+}
+
 const OFF_COURT = [
   {
     title: "Badminton",
+    icon: ShuttlecockIcon,
     body: (
       <>
         I study the mechanics of the game and try to bring elite strategy to the court, mostly
@@ -175,6 +245,7 @@ const OFF_COURT = [
   },
   {
     title: "Gaming",
+    icon: GamepadIcon,
     body: (
       <>
         Strategy and teamwork first: Valorant, Minecraft, and co-op horror like Phasmophobia and
@@ -187,6 +258,7 @@ const OFF_COURT = [
   },
   {
     title: "Anime and Manga",
+    icon: BookIcon,
     body: (
       <>
         Favourites include Your Name, Clannad, and Charlotte. Two of those are Jun Maeda&rsquo;s,
@@ -198,6 +270,7 @@ const OFF_COURT = [
   },
   {
     title: "Music",
+    icon: MusicIcon,
     body: (
       <>
         How I focus and reset. Depending on the day it is{" "}
@@ -236,6 +309,38 @@ const Out = () => (
   </svg>
 );
 
+const KMH = new Intl.NumberFormat(undefined, { maximumFractionDigits: 0 });
+
+/*
+  The radar readout a broadcast puts up after a hard hit: how fast the last
+  shot left, and the fastest of the visit when this one was not it. It rises
+  out of the corner above the Smash button and goes again after a few seconds.
+  Screen readers hear it through the live region in App, not from here.
+*/
+function SpeedGun({ shot, best }) {
+  return (
+    <AnimatePresence>
+      {shot && (
+        <motion.div
+          key={shot.id}
+          aria-hidden="true"
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0, transition: { duration: 0.25, ease: [0.16, 1, 0.3, 1] } }}
+          exit={{ opacity: 0, transition: { duration: 0.18 } }}
+          className="card pointer-events-none absolute bottom-full right-0 mb-3 flex items-baseline gap-2.5 whitespace-nowrap px-3.5 py-2"
+        >
+          <span className="kicker">{shot.kind === "smash" ? "Smash" : "Throw"}</span>
+          <span className="figure text-[1.75rem]">{KMH.format(shot.kmh)}</span>
+          <span className="kicker">km/h</span>
+          {best > shot.kmh + 0.5 && (
+            <span className="kicker border-l border-rule pl-2.5">Best {KMH.format(best)}</span>
+          )}
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+}
+
 /* Children resolve one after another so a pane assembles rather than appearing
    as a single block. */
 const GROUP = {
@@ -264,9 +369,21 @@ const Serve = () => (
         <Ext href="https://ieeexplore.ieee.org/abstract/document/10811073">IEEE Xplore</Ext>, then
         match analytics and fraud detection.
       </motion.p>
+      {/* Each figure under its label, read label first. */}
+      <motion.dl
+        variants={ITEM}
+        className="knock readable mx-auto mt-6 flex flex-wrap justify-center gap-x-6 gap-y-3"
+      >
+        {SERVE_STATS.map((s) => (
+          <div key={s.label} className="flex flex-col-reverse items-center gap-1">
+            <dt className="kicker">{s.label}</dt>
+            <dd className="figure m-0">{s.value}</dd>
+          </div>
+        ))}
+      </motion.dl>
       <motion.p
         variants={ITEM}
-        className="knock readable mx-auto mt-8 flex flex-wrap justify-center gap-x-7 gap-y-2 text-[15px]"
+        className="knock readable mx-auto mt-7 flex flex-wrap justify-center gap-x-7 gap-y-2 text-[15px]"
       >
         <a href={RESUME} className="link">
           Read the resume
@@ -283,7 +400,7 @@ const Serve = () => (
     <dl className="facts m-0 mx-auto max-w-[44ch] self-center">
       {ABOUT.map((fact) => (
         <motion.div key={fact.label} variants={ITEM} className="knock mt-5 first:mt-0">
-          <dt className="readable meta">{fact.label}</dt>
+          <dt className="readable kicker">{fact.label}</dt>
           <dd className="readable prose pt-1 text-[16px]">{fact.value}</dd>
         </motion.div>
       ))}
@@ -294,21 +411,20 @@ const Serve = () => (
 const Record = () => (
   <div className="pane-grid">
     {RECORD.map((job) => (
-      <motion.article key={job.company} variants={ITEM} className="knock mx-auto w-full max-w-[46ch]">
+      <motion.article key={job.company} variants={ITEM} className="knock card mx-auto w-full max-w-[46ch]">
+        <p className="kicker">{job.period}</p>
         {/* The employer is the heading and the role sits under it. Run together
             as one heading, the longer names wrapped to two and three lines and
             the role was lost in the tail of them. */}
-        <h2 className="readable text-balance text-[20px] font-medium leading-snug tracking-[-0.02em]">
+        <h2 className="pt-1.5 text-balance text-[20px] font-medium leading-snug tracking-[-0.02em]">
           {job.link ? <Ext href={job.link}>{job.company}</Ext> : job.company}
         </h2>
-        <p className="readable pt-1 text-[15px] text-body">
-          {job.role}
-          <span className="meta">
-            <span aria-hidden="true"> &middot; </span>
-            {job.period}
-          </span>
+        <p className="pt-1 text-[15px] text-body">{job.role}</p>
+        <p className="flex items-baseline gap-2.5 pt-3.5">
+          <span className="figure">{job.stat.value}</span>
+          <span className="kicker min-w-0">{job.stat.label}</span>
         </p>
-        <p className="readable prose pt-2 text-[16px]">{job.description}</p>
+        <p className="prose pt-2.5 text-[16px]">{job.description}</p>
       </motion.article>
     ))}
   </div>
@@ -316,18 +432,29 @@ const Record = () => (
 
 const Builds = () => (
   <div className="pane-grid">
-    {BUILDS.map((project) => (
-      <motion.article key={project.title} variants={ITEM} className="knock mx-auto w-full max-w-[46ch]">
+    {BUILDS.map((project, i) => (
+      <motion.article key={project.title} variants={ITEM} className="knock card mx-auto w-full max-w-[46ch]">
+        {/* Numbered like a draw sheet. The list order already says it, so the
+            number is only for the eye. */}
+        <p className="kicker" aria-hidden="true">
+          {String(i + 1).padStart(2, "0")}
+        </p>
         {/* Product names, so a translated page leaves them as they are. */}
-        <h2 translate="no" className="readable text-balance text-[22px] font-medium tracking-[-0.02em]">
+        <h2 translate="no" className="pt-1 text-balance text-[22px] font-medium tracking-[-0.02em]">
           {project.title}
         </h2>
-        <p className="readable prose pt-1.5 text-[16px]">{project.description}</p>
-        <p className="readable meta pt-2.5">{project.tech}</p>
+        <p className="prose pt-1.5 text-[16px]">{project.description}</p>
+        <ul aria-label="Built with" className="m-0 flex list-none flex-wrap gap-1.5 p-0 pt-3.5">
+          {project.tech.split(", ").map((t) => (
+            <li key={t} translate="no" className="chip">
+              {t}
+            </li>
+          ))}
+        </ul>
         {/* The links are what a visitor acts on, so they get a line of their
             own at reading size rather than trailing the stack in small type. */}
         {project.links.length > 0 && (
-          <p className="readable flex flex-wrap gap-x-6 gap-y-1 pt-2 text-[15px]">
+          <p className="flex flex-wrap gap-x-6 gap-y-1 pt-3 text-[15px]">
             {project.links.map((l) => (
               <Ext key={l.label} href={l.href}>
                 {l.label}
@@ -343,10 +470,13 @@ const Builds = () => (
 
 const OffCourt = () => (
   <div className="pane-grid">
-    {OFF_COURT.map((item) => (
-      <motion.article key={item.title} variants={ITEM} className="knock mx-auto w-full max-w-[46ch]">
-        <h2 className="readable text-balance text-[19px] font-medium tracking-[-0.02em]">{item.title}</h2>
-        <p className="readable prose pt-1.5 text-[16px]">{item.body}</p>
+    {OFF_COURT.map(({ title, icon: ItemIcon, body }) => (
+      <motion.article key={title} variants={ITEM} className="knock card mx-auto w-full max-w-[46ch]">
+        <h2 className="flex items-center gap-2.5 text-balance text-[19px] font-medium tracking-[-0.02em]">
+          <ItemIcon />
+          {title}
+        </h2>
+        <p className="prose pt-2 text-[16px]">{body}</p>
       </motion.article>
     ))}
   </div>
@@ -370,6 +500,26 @@ export default function App() {
   );
   const [pane, setPane] = useState(readPane);
   const [smashToken, setSmashToken] = useState(0);
+  const [shot, setShot] = useState(null);
+  const [best, setBest] = useState(0);
+  // Set when a change of pane serves the shuttle across: that is the page
+  // turning, not the visitor's shot, so it gets no reading.
+  const paneSmash = useRef(false);
+
+  const onShot = useCallback(({ kind, kmh }) => {
+    if (kind === "smash" && paneSmash.current) {
+      paneSmash.current = false;
+      return;
+    }
+    setShot({ kind, kmh, id: performance.now() });
+    setBest((b) => Math.max(b, kmh));
+  }, []);
+
+  useEffect(() => {
+    if (!shot) return undefined;
+    const t = window.setTimeout(() => setShot(null), 3200);
+    return () => window.clearTimeout(t);
+  }, [shot]);
 
   // A layout effect, so the attribute lands before any child's passive effect
   // runs. React fires children's effects first, and the shuttle reads its
@@ -404,6 +554,7 @@ export default function App() {
       history.replaceState(null, "", id === "serve" ? " " : `#${id}`);
       setPane(id);
       // The shuttle carries the change: one smash across the incoming pane.
+      paneSmash.current = true;
       setSmashToken((n) => n + 1);
     },
     [],
@@ -501,8 +652,10 @@ export default function App() {
 
   const Pane = CONTENT[pane];
 
+  // Every animation here, layout ones included, defers to a reduced-motion
+  // setting.
   return (
-    <>
+    <MotionConfig reducedMotion="user">
       <a href="#content" onClick={skipToContent} className="skip-link">
         Skip to content
       </a>
@@ -538,11 +691,21 @@ export default function App() {
                     href={`#${p.id}`}
                     onClick={pick(p.id)}
                     aria-current={pane === p.id ? "page" : undefined}
-                    className={`block px-2.5 py-1.5 underline-offset-[5px] transition-colors ${
-                      pane === p.id ? "underline decoration-[1.5px]" : "text-body hover:text-ink"
+                    className={`relative block px-2.5 py-1.5 transition-colors ${
+                      pane === p.id ? "text-ink" : "text-body hover:text-ink"
                     }`}
                   >
                     {p.label}
+                    {/* One marker shared by the four links, so it slides along
+                        to the pane being opened rather than blinking across. */}
+                    {pane === p.id && (
+                      <motion.span
+                        layoutId="pane-marker"
+                        aria-hidden="true"
+                        transition={{ type: "spring", stiffness: 520, damping: 42 }}
+                        className="absolute inset-x-2.5 bottom-0.5 h-[1.5px] bg-current"
+                      />
+                    )}
                   </a>
                 </li>
               ))}
@@ -626,9 +789,10 @@ export default function App() {
           {/* The surfaces are shown, not named: three discs in the mats' own
               colours say what the control does before it is tried, which the
               words "Grey Green Red" alone did not. */}
-          <div className="ml-auto flex items-center gap-x-5">
+          <div className="relative ml-auto flex items-center gap-x-5">
+            <SpeedGun shot={shot} best={best} />
             <div role="group" aria-label="Court surface" className="flex items-center gap-x-3.5">
-              <span aria-hidden="true" className="meta">
+              <span aria-hidden="true" className="kicker">
                 Court
               </span>
               {COURTS.map((c) => (
@@ -655,7 +819,14 @@ export default function App() {
         </footer>
       </div>
 
-      <Shuttle smashToken={smashToken} court={court} />
-    </>
+      {/* What the speed gun shows, said aloud. */}
+      <p className="sr-only" aria-live="polite">
+        {shot ? `${shot.kind === "smash" ? "Smash" : "Throw"}, ${KMH.format(shot.kmh)} kilometres per hour` : ""}
+      </p>
+
+      <div className="arena" aria-hidden="true" />
+
+      <Shuttle smashToken={smashToken} court={court} onShot={onShot} />
+    </MotionConfig>
   );
 }

@@ -1,4 +1,9 @@
 @import "@fontsource-variable/space-grotesk";
+/* The broadcast face: labels, scores and numbers, set condensed the way a TV
+   graphic is. Space Grotesk stays the voice for everything that is read. */
+@import "@fontsource/barlow-condensed/500.css";
+@import "@fontsource/barlow-condensed/600.css";
+@import "@fontsource/barlow-condensed/700.css";
 
 @tailwind base;
 @tailwind components;
@@ -23,6 +28,8 @@
   --mat-green: #1a7a33;
   --mat-red: #b3232a;
   --mat: var(--mat-grey);
+  /* The mat a shade darker, for the cards laid on it: 82% of the mat colour. */
+  --panel: #4a4b50;
   --line-w: 3.5; /* px; the court's strokes do not scale with it */
   --line: rgba(255, 255, 255, 0.92);
   --ink: #fbfbf9;
@@ -37,6 +44,7 @@
 
 :root[data-court="green"] {
   --mat: var(--mat-green);
+  --panel: #15642a;
   --ink: #fbfdf9;
   --body: #f1f4ef; /* 4.9:1 */
   --meta: #eaede8; /* 4.6:1 */
@@ -44,6 +52,7 @@
 
 :root[data-court="red"] {
   --mat: var(--mat-red);
+  --panel: #931d22;
   --ink: #fffaf9;
   --body: #f6e9e8; /* 5.6:1 */
   --meta: #efe0df; /* 5.1:1 */
@@ -268,6 +277,47 @@ body {
   color: var(--on-trail);
 }
 
+/*
+  Arena lighting: a wash of light from the rig above the court, falling away
+  to darker edges, and a fine grain in the mat. It is an overlay above the page
+  rather than the body's own background, because every patch of text and every
+  card is painted in a flat mat colour, and a lit body behind them would show
+  each one up as a rectangle; laid over the top, it lights them all alike. The
+  shuttle flies above it and is lit by its own scene.
+*/
+.arena {
+  position: fixed;
+  inset: 0;
+  z-index: 15;
+  pointer-events: none;
+}
+
+.arena::before,
+.arena::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.arena::before {
+  background: radial-gradient(ellipse 85% 65% at 50% -5%, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0) 70%);
+  mix-blend-mode: soft-light;
+}
+
+.arena::after {
+  background:
+    radial-gradient(ellipse 130% 110% at 50% 40%, rgba(0, 0, 0, 0) 55%, rgba(0, 0, 0, 0.3) 100%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.14 0 0 0 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
+  mix-blend-mode: multiply;
+}
+
+/* Asked for more contrast, the mat goes back to one flat colour. */
+@media (prefers-contrast: more) {
+  .arena {
+    display: none;
+  }
+}
+
 /* The court stretches to fill its region, so its strokes must not stretch with
    it; this keeps every line the same weight at every window shape. */
 .court * {
@@ -351,6 +401,55 @@ body {
     font-size: 0.8125rem;
     letter-spacing: 0.01em;
     color: var(--meta);
+  }
+
+  /*
+    The broadcast type: a label in condensed capitals, the way a TV graphic
+    names what it is showing ("NOW", "2024 TO 2025", "BEST"), and the figure it
+    names, set large in the same face with figures that line up.
+  */
+  .kicker {
+    font-family: "Barlow Condensed", ui-sans-serif, system-ui, sans-serif;
+    font-size: 0.875rem;
+    font-weight: 600;
+    line-height: 1.2;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--meta);
+  }
+
+  .figure {
+    font-family: "Barlow Condensed", ui-sans-serif, system-ui, sans-serif;
+    font-size: 2.25rem;
+    font-weight: 700;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+    color: var(--ink);
+  }
+
+  /*
+    A card: a job, a build or an interest, laid on the court as a tile. It is
+    opaque, so the court lines stop at its edge, as they break around text
+    elsewhere, and a shade darker than the mat, so it reads as set down on it
+    rather than cut out of it.
+  */
+  .card {
+    padding: 1.1rem 1.25rem 1.25rem;
+    border: 1px solid var(--rule);
+    border-radius: 0.375rem;
+    background: var(--panel);
+    transition: background-color 260ms ease;
+  }
+
+  /* One technology in a build's stack. */
+  .chip {
+    display: inline-block;
+    padding: 0.125rem 0.55rem;
+    border: 1px solid var(--rule);
+    border-radius: 9999px;
+    font-size: 0.75rem;
+    line-height: 1.5;
+    color: var(--body);
   }
 
   /*

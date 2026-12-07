@@ -12,6 +12,7 @@ export default {
       },
       fontFamily: {
         sans: ['"Space Grotesk Variable"', "ui-sans-serif", "system-ui", "sans-serif"],
+        display: ['"Barlow Condensed"', "ui-sans-serif", "system-ui", "sans-serif"],
       },
     },
   },
