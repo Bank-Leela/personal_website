@@ -10,10 +10,13 @@ import { launch, makeBody, makeWorld, substep } from "./shuttlePhysics";
  * How it moves is in shuttlePhysics.js: the drag that makes it scream off and
  * then drop on a steep tail, the way it swings cork-first into its own flight,
  * and how it lands, falls over and lies. What it looks like is in
- * shuttleBody.js and ShuttleArt.jsx: the shuttle is an SVG element, and this
- * file moves it. The rest is here too: the frame loop, the hand that picks it
- * up and throws it, the streak behind it (on a canvas under the shuttle), and
- * the words it lights and knocks about on its way through.
+ * shuttle3d.js: a lit 3D model, with its shadow on the mat, in a WebGL canvas
+ * over the page, and this file places it there. three.js is a large download,
+ * so it arrives after the page; until it does, and wherever WebGL is
+ * unavailable, the SVG in ShuttleArt.jsx stands in, moved the same way. The
+ * rest is here too: the frame loop, the hand that picks it up and throws it,
+ * the streak behind it (on a canvas under the shuttle), and the words it
+ * lights and knocks about on its way through.
  *
  * It never leaves the viewport, and it always ends up at rest on the floor.
  * Once it is asleep the animation frame is released entirely.
@@ -60,6 +63,11 @@ const RADIUS = LENGTH * 0.65;
 const HANG = 900;
 const HELD_STIFF = 190;
 const HELD_DAMP = 9;
+// In flight the overlapping feathers turn it about its own axis, which only the
+// 3D model can show. The skirt repeats every sixteenth of a turn, so anything
+// much faster than MAX_ROLL strobes on screen and looks to be turning backwards.
+const ROLL_PER_M = 1; // radians about its axis per metre travelled
+const MAX_ROLL = 10; // radians per second
 
 const canHighlight = () =>
   typeof CSS !== "undefined" &&
@@ -119,6 +127,7 @@ function wordRangeAt(x, y) {
 export default function Shuttle({ smashToken = 0, court }) {
   const canvasRef = useRef(null);
   const artRef = useRef(null);
+  const modelCanvasRef = useRef(null);
   const trailColorRef = useRef("#ff4d1f");
   const smashRef = useRef(null);
   const repaintRef = useRef(null);
@@ -140,7 +149,10 @@ export default function Shuttle({ smashToken = 0, court }) {
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const canvas = canvasRef.current;
     const art = artRef.current;
-    if (reduced || !canvas || !art) return undefined;
+    const modelCanvas = modelCanvasRef.current;
+    if (reduced || !canvas || !art || !modelCanvas) return undefined;
+    let model = null; // the 3D renderer, once three.js has loaded
+    let disposed = false;
 
     const ctx = canvas.getContext("2d");
     let width = window.innerWidth;
@@ -167,6 +179,8 @@ export default function Shuttle({ smashToken = 0, court }) {
     let restingSince = 0;
     let grabbed = false;
     let heldSpin = 0; // rad/s of real time, while it swings in the hand
+    let roll = 0; // how far it has turned about its own axis
+    let aloft = 1; // 1 in the air, 0 on the floor: how far its shadow falls
     let pointerId = null;
     const samples = [];
 
@@ -178,6 +192,7 @@ export default function Shuttle({ smashToken = 0, court }) {
       canvas.width = Math.round(width * dpr);
       canvas.height = Math.round(height * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      model?.resize(width, height, dpr);
 
       world = makeWorld(width, height);
       smashSpeed = (SMASH_KMH / 3.6) * world.ppm;
@@ -295,13 +310,19 @@ export default function Shuttle({ smashToken = 0, court }) {
     };
 
     // --- drawing ---------------------------------------------------------
-    // The body is the SVG in ShuttleArt.jsx; this places it. Its transform
-    // origin is the shuttle's own origin, so it is moved there, turned, and
-    // then stretched along its axis.
+    // The body is the 3D model, or until that has loaded the SVG in
+    // ShuttleArt.jsx; this places it. The SVG's transform origin is the
+    // shuttle's own origin, so it is moved there, turned, and then stretched
+    // along its axis.
     const drawShuttle = (speed) => {
       // Stretch along the axis of travel rather than blurring: cheaper, and it
       // reads as speed at 60fps.
       const stretch = 1 + Math.min(speed / smashSpeed, 1) * 2.4;
+      if (model?.ready) {
+        art.style.visibility = "hidden";
+        model.draw({ x: shuttle.x, y: shuttle.y, angle: shuttle.angle, roll, stretch, lift: aloft });
+        return;
+      }
       art.style.transform =
         `translate3d(${shuttle.x + ART.box.x}px, ${shuttle.y + ART.box.y}px, 0) ` +
         `rotate(${shuttle.angle}rad) scaleX(${stretch})`;
@@ -378,13 +399,23 @@ export default function Shuttle({ smashToken = 0, court }) {
 
       const speed = Math.hypot(shuttle.vx, shuttle.vy);
 
+      // Turning about its axis in the air, faster the faster it goes; on the
+      // floor it lies still, and settles onto the mat so its shadow closes in
+      // under it.
+      const down = shuttle.grounded && !grabbed;
+      if (!down && !grabbed) {
+        roll += Math.min((speed / world.ppm) * world.timeScale * ROLL_PER_M, MAX_ROLL) * dt;
+      }
+      aloft += ((down ? 0 : 1) - aloft) * Math.min(1, dt * 5);
+
       if (speed > hitSpeed) clipAlong(fromX, fromY, shuttle.x, shuttle.y, shuttle.vx, shuttle.vy, speed);
 
       render(speed);
 
       // Release the frame loop once it has genuinely settled; any interaction
       // wakes it again.
-      const still = shuttle.grounded && speed < sleepSpeed && Math.abs(shuttle.spin) < SLEEP_SPIN;
+      const still =
+        shuttle.grounded && speed < sleepSpeed && Math.abs(shuttle.spin) < SLEEP_SPIN && aloft < 0.03;
       if (!grabbed && still) {
         if (!restingSince) restingSince = now;
         if (now - restingSince > SLEEP_AFTER) {
@@ -512,7 +543,8 @@ export default function Shuttle({ smashToken = 0, court }) {
     };
     document.addEventListener("visibilitychange", onVisibility);
 
-    repaintRef.current = () => render(Math.hypot(shuttle.vx, shuttle.vy));
+    const repaint = () => render(Math.hypot(shuttle.vx, shuttle.vy));
+    repaintRef.current = repaint;
 
     smashRef.current = () => {
       const dir = shuttle.x > width * 0.5 ? -1 : 1;
@@ -531,7 +563,22 @@ export default function Shuttle({ smashToken = 0, court }) {
     resize();
     wake();
 
+    // three.js arrives after the page, and the SVG covers until it does. A
+    // failed load, or no WebGL, simply leaves the SVG.
+    import("./shuttle3d")
+      .then(({ createShuttle3D }) => {
+        if (disposed) return;
+        model = createShuttle3D(modelCanvas, { onChange: repaint });
+        if (!model) return;
+        model.resize(width, height, window.devicePixelRatio || 1);
+        repaint();
+      })
+      .catch(() => {});
+
     return () => {
+      disposed = true;
+      model?.dispose();
+      model = null;
       cancelAnimationFrame(frame);
       smashRef.current = null;
       repaintRef.current = null;
@@ -564,7 +611,8 @@ export default function Shuttle({ smashToken = 0, court }) {
   }, [smashToken]);
 
   // The canvas carries the streak and takes the pointer; the shuttle itself
-  // is the SVG over it, which lets every pointer event through.
+  // is the 3D canvas or the SVG over it, both of which let every pointer
+  // event through.
   return (
     <>
       <canvas
@@ -574,6 +622,11 @@ export default function Shuttle({ smashToken = 0, court }) {
         style={{ pointerEvents: "none" }}
       />
       <ShuttleArt ref={artRef} />
+      <canvas
+        ref={modelCanvasRef}
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 z-20 h-full w-full"
+      />
     </>
   );
 }

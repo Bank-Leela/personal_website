@@ -1,10 +1,12 @@
 /**
  * The shuttlecock's geometry: a feather tournament shuttle, about its own
- * origin with the cork pointing along +x. ShuttleArt.jsx turns what is built
- * here into an SVG, Shuttle.jsx owns where that SVG is and which way it
- * points, and shuttlePhysics.js collides with the shape exported at the
- * bottom. Nothing in this file touches the DOM, so the physics can load it
- * and be run without a browser.
+ * origin with the cork pointing along +x. shuttle3d.js builds the 3D model a
+ * visitor normally sees from the measurements exported as SPEC; ShuttleArt.jsx
+ * turns the outlines built here into the SVG that stands in for it until
+ * three.js has loaded, and wherever WebGL is unavailable. Shuttle.jsx owns
+ * where the shuttle is and which way it points, and shuttlePhysics.js collides
+ * with the shape exported at the bottom. Nothing in this file touches the DOM,
+ * so the physics can load it and be run without a browser.
  *
  * It is modelled in millimetres on a real shuttle and scaled to LENGTH px: 85mm
  * long, a white leather cork 27mm across and 25mm deep, a band of dark tape
@@ -43,6 +45,24 @@ const VANE_W = 16; // wider than the gap between feathers, so they overlap
 const VANE_IN = 2.5; // the sliver of vane on the other side of the quill
 const TURN = -0.38; // radians out of the page; negative brings the cork nearer
 
+export const SPEC = {
+  PX_PER_MM: S,
+  TAIL,
+  CORK_R,
+  CORK_BASE,
+  DOME,
+  BAND,
+  QUILL_R,
+  SKIRT_R,
+  FEATHERS,
+  RINGS,
+  VANE_FROM,
+  VANE_CUT,
+  VANE_W,
+  VANE_IN,
+  TURN,
+};
+
 const COS = Math.cos(TURN);
 const SIN = Math.sin(TURN);
 
@@ -79,7 +99,7 @@ const arcOf = (from, to, steps, at) => {
 };
 
 // The vane widens from nothing into a rounded shoulder, as a trimmed feather does.
-const vaneWidth = (t) => {
+export const vaneWidth = (t) => {
   const u = Math.min(Math.max((t - VANE_FROM) / (VANE_FULL - VANE_FROM), 0), 1);
   return Math.sin((u * Math.PI) / 2) ** 0.75;
 };
