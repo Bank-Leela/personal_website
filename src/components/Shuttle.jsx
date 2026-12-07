@@ -475,12 +475,21 @@ export default function Shuttle({ smashToken = 0, court }) {
       canvas.style.cursor = over ? "grab" : "auto";
     };
 
+    /*
+     * The grab is caught on the way down, at the window, before the page under
+     * the shuttle sees it. A mouse could rely on the hover test above to hand
+     * the pointer to the canvas first, but a finger arrives without hovering:
+     * its touch landed on whatever text or link lay under the shuttle, and the
+     * shuttle could not be picked up on a phone at all.
+     */
     const onDown = (e) => {
-      if (!near(e.clientX, e.clientY)) return;
+      if (grabbed || e.button !== 0 || !near(e.clientX, e.clientY)) return;
+      e.stopPropagation();
       grabbed = true;
       heldSpin = 0;
       shuttle.spin = 0;
       pointerId = e.pointerId;
+      canvas.style.pointerEvents = "auto";
       canvas.setPointerCapture(pointerId);
       canvas.style.cursor = "grabbing";
       samples.length = 0;
@@ -526,8 +535,16 @@ export default function Shuttle({ smashToken = 0, court }) {
       wake();
     };
 
+    // A touch that has picked up the shuttle must not also scroll the pane
+    // under it, or end as a tap on whatever it covered. Pointer events cannot
+    // stop either; only the touch event's default can.
+    const onTouchStart = (e) => {
+      if (grabbed) e.preventDefault();
+    };
+
     window.addEventListener("pointermove", onHover, { passive: true });
-    canvas.addEventListener("pointerdown", onDown);
+    window.addEventListener("pointerdown", onDown, { capture: true });
+    window.addEventListener("touchstart", onTouchStart, { passive: false });
     canvas.addEventListener("pointermove", onMove);
     canvas.addEventListener("pointerup", onUp);
     canvas.addEventListener("pointercancel", onUp);
@@ -583,7 +600,8 @@ export default function Shuttle({ smashToken = 0, court }) {
       smashRef.current = null;
       repaintRef.current = null;
       window.removeEventListener("pointermove", onHover);
-      canvas.removeEventListener("pointerdown", onDown);
+      window.removeEventListener("pointerdown", onDown, { capture: true });
+      window.removeEventListener("touchstart", onTouchStart);
       canvas.removeEventListener("pointermove", onMove);
       canvas.removeEventListener("pointerup", onUp);
       canvas.removeEventListener("pointercancel", onUp);
@@ -619,7 +637,8 @@ export default function Shuttle({ smashToken = 0, court }) {
         ref={canvasRef}
         aria-hidden="true"
         className="fixed inset-0 z-20 h-full w-full"
-        style={{ pointerEvents: "none" }}
+        // No panning or zooming while the shuttle is in the hand on it.
+        style={{ pointerEvents: "none", touchAction: "none" }}
       />
       <ShuttleArt ref={artRef} />
       <canvas

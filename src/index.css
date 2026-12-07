@@ -55,7 +55,26 @@ html,
 body {
   height: 100%;
   overflow: hidden;
-  overscroll-behavior: none;
+}
+
+/* With a mouse or trackpad there is nothing to gain from the page rubber-
+   banding. A touch screen keeps its default, which is pull-to-refresh. */
+@media (pointer: fine) {
+  html,
+  body {
+    overscroll-behavior: none;
+  }
+}
+
+/* No double-tap zoom wait on a tap, and a tap that flashes the line white
+   rather than the platform's grey box. */
+html {
+  -webkit-tap-highlight-color: rgba(255, 255, 255, 0.14);
+}
+
+a,
+button {
+  touch-action: manipulation;
 }
 
 /* That inner region's scrollbar, drawn as one more court line: a slim pill in
@@ -346,6 +365,12 @@ body {
     border-radius: 9999px;
     background: var(--swatch);
     box-shadow: 0 0 0 1.5px var(--line);
+    transition: box-shadow 160ms ease;
+  }
+
+  /* Under the pointer, the ring thickens to full ink. */
+  .swatch:not([aria-pressed="true"]):hover {
+    box-shadow: 0 0 0 2.5px var(--ink);
   }
 
   /* A disc this small is a poor target, so the hit area runs past it. */
@@ -361,6 +386,26 @@ body {
       0 0 0 4.5px var(--mat),
       0 0 0 6px var(--line);
   }
+
+  /*
+    Off the page until a keyboard user tabs to it, the first stop on the page;
+    then it drops in at the top left, over the name, as a label on the mat.
+  */
+  .skip-link {
+    position: fixed;
+    top: 0.75rem;
+    left: 0.75rem;
+    z-index: 50;
+    padding: 0.4rem 0.75rem;
+    font-size: 0.875rem;
+    background: var(--mat);
+    box-shadow: 0 0 0 1.5px var(--line);
+    transform: translateY(calc(-100% - 1.5rem));
+  }
+
+  .skip-link:focus-visible {
+    transform: none;
+  }
 }
 
 a {
@@ -374,9 +419,16 @@ button:focus-visible {
   outline-offset: 3px;
 }
 
-/* The scroll cue's arrow dips now and then, enough to read as "this moves"
-   without bobbing for attention the whole time. The reduced-motion rule below
-   stops it. */
+/* The pane, focused from the keyboard to scroll it. Drawn inside its edge, as
+   the edge is the court's own clip. */
+.court-scroll:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+}
+
+/* The scroll cue's arrow dips a few times when the cue appears, enough to read
+   as "this moves", and then keeps still rather than bobbing for attention for
+   as long as the pane is open. The reduced-motion rule below stops it. */
 @keyframes nudge {
   0%,
   70%,
@@ -391,7 +443,7 @@ button:focus-visible {
 
 .nudge {
   display: inline-block;
-  animation: nudge 2.4s ease-in-out infinite;
+  animation: nudge 2.4s ease-in-out 3;
 }
 
 @media (prefers-reduced-motion: reduce) {

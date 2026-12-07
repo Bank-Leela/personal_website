@@ -10,7 +10,7 @@ const PANES = [
   { id: "serve", label: "Serve" },
   { id: "record", label: "Record" },
   { id: "builds", label: "Builds" },
-  { id: "off-court", label: "Off court" },
+  { id: "off-court", label: "Off Court" },
 ];
 
 /* The old site's anchors, kept working so existing links and the sitemap do not
@@ -43,18 +43,18 @@ const RECORD = [
     role: "Software Developer",
     period: "2026",
     description:
-      "A constraint-solver dispatch platform running the Faculty of Medicine's six-driver fleet in daily production. Also a camera-based CPR coach on pose estimation, 98.7% agreement across 82 trainees.",
+      "A constraint-solver dispatch platform running the Faculty of Medicine’s 6-driver fleet in daily production. Also a camera-based CPR coach on pose estimation, 98.7% agreement across 82 trainees.",
   },
   {
     // KMITL was the employer. IEEE published the paper, so the citation is a
     // link inside the description rather than a link on the organisation.
-    company: "King Mongkut's Institute of Technology Ladkrabang",
+    company: "King Mongkut’s Institute of Technology Ladkrabang",
     role: "Research Assistant",
     period: "2024 to 2025",
     description: (
       <>
         A reservoir flood-monitoring system streaming water level and flow velocity from dam
-        substations over 433 MHz Yagi-Uda telemetry.{" "}
+        substations over 433&nbsp;MHz Yagi-Uda telemetry.{" "}
         <Ext href="https://ieeexplore.ieee.org/abstract/document/10811073">
           Published in IEEE Xplore
         </Ext>
@@ -107,7 +107,7 @@ const BUILDS = [
   {
     title: "Fleet Dispatch",
     description:
-      "Books, approves, and dispatches the Faculty of Medicine's cars at Chulalongkorn. The assignment engine places a whole day at once: long-haul trips first, a two-hour rest gap between any driver's rounds, and a 30-day fairness score so the work is shared evenly. Postgres itself refuses a double-booked car, and the solver was fuzzed across 144,000 simulated days.",
+      "Books, approves, and dispatches the Faculty of Medicine’s cars at Chulalongkorn. The assignment engine places a whole day at once: long-haul trips first, a two-hour rest gap between any driver’s rounds, and a 30-day fairness score so the work is shared evenly. Postgres itself refuses a double-booked car, and the solver was fuzzed across 144,000 simulated days.",
     tech: "Next.js, TypeScript, Postgres, Prisma",
     links: [{ label: "Source", href: "https://github.com/Bank-Leela/rent_car" }],
   },
@@ -115,7 +115,7 @@ const BUILDS = [
     // The repo is private, so the public demo is the only link.
     title: "Tabby",
     description:
-      "Photograph a restaurant receipt, tap who had what, send one link. A vision model reads the items, and the app checks them against the receipt's own printed subtotal, so a misread is flagged before anyone pays. Every share adds up to the total exactly, to the cent, which property tests prove. No accounts: friends open the link and tap their name.",
+      "Photograph a restaurant receipt, tap who had what, send one link. A vision model reads the items, and the app checks them against the receipt’s own printed subtotal, so a misread is flagged before anyone pays. Every share adds up to the total exactly, to the cent, which property tests prove. No accounts: friends open the link and tap their name.",
     tech: "Next.js, TypeScript, Claude API, Postgres, Drizzle",
     links: [{ label: "Live demo", href: "https://tabby-nu.vercel.app" }],
   },
@@ -134,7 +134,7 @@ const BUILDS = [
 const ABOUT = [
   {
     label: "Now",
-    value: "Back from a co-op at the Digital Health Center, Chulalongkorn University, where the dispatch platform I built is still running the Faculty of Medicine's fleet.",
+    value: "Back from a co-op at the Digital Health Center, Chulalongkorn University, where the dispatch platform I built is still running the Faculty of Medicine’s fleet.",
   },
   {
     label: "Studying",
@@ -167,7 +167,7 @@ const OFF_COURT = [
         chasing the precision of{" "}
         <Ext href="https://en.wikipedia.org/wiki/Kunlavut_Vitidsarn">Kunlavut Vitidsarn</Ext>.
         Watching is half the interest: where a shot was played from, what it forced, and why a
-        rally was often decided three shots before the point ended. I play regularly with the
+        rally was often decided 3 shots before the point ended. I play regularly with the
         Waterloo Badminton Club, and I keep track of my own patterns closely enough that it
         eventually turned into a project.
       </>
@@ -186,7 +186,7 @@ const OFF_COURT = [
     ),
   },
   {
-    title: "Anime and manga",
+    title: "Anime and Manga",
     body: (
       <>
         Favourites include Your Name, Clannad, and Charlotte. Two of those are Jun Maeda&rsquo;s,
@@ -298,7 +298,7 @@ const Record = () => (
         {/* The employer is the heading and the role sits under it. Run together
             as one heading, the longer names wrapped to two and three lines and
             the role was lost in the tail of them. */}
-        <h2 className="readable text-[20px] font-medium leading-snug tracking-[-0.02em]">
+        <h2 className="readable text-balance text-[20px] font-medium leading-snug tracking-[-0.02em]">
           {job.link ? <Ext href={job.link}>{job.company}</Ext> : job.company}
         </h2>
         <p className="readable pt-1 text-[15px] text-body">
@@ -318,7 +318,10 @@ const Builds = () => (
   <div className="pane-grid">
     {BUILDS.map((project) => (
       <motion.article key={project.title} variants={ITEM} className="knock mx-auto w-full max-w-[46ch]">
-        <h2 className="readable text-[22px] font-medium tracking-[-0.02em]">{project.title}</h2>
+        {/* Product names, so a translated page leaves them as they are. */}
+        <h2 translate="no" className="readable text-balance text-[22px] font-medium tracking-[-0.02em]">
+          {project.title}
+        </h2>
         <p className="readable prose pt-1.5 text-[16px]">{project.description}</p>
         <p className="readable meta pt-2.5">{project.tech}</p>
         {/* The links are what a visitor acts on, so they get a line of their
@@ -342,7 +345,7 @@ const OffCourt = () => (
   <div className="pane-grid">
     {OFF_COURT.map((item) => (
       <motion.article key={item.title} variants={ITEM} className="knock mx-auto w-full max-w-[46ch]">
-        <h2 className="readable text-[19px] font-medium tracking-[-0.02em]">{item.title}</h2>
+        <h2 className="readable text-balance text-[19px] font-medium tracking-[-0.02em]">{item.title}</h2>
         <p className="readable prose pt-1.5 text-[16px]">{item.body}</p>
       </motion.article>
     ))}
@@ -394,6 +397,9 @@ export default function App() {
 
   const pick = useCallback(
     (id) => (event) => {
+      // A modified click is the browser's: a new tab, a new window, a download.
+      // Only a plain click switches the pane in place.
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
       event.preventDefault();
       history.replaceState(null, "", id === "serve" ? " " : `#${id}`);
       setPane(id);
@@ -481,6 +487,13 @@ export default function App() {
 
   useEffect(() => () => window.clearTimeout(scrollIdle.current), []);
 
+  // The skip link moves focus itself rather than following its href: a hash
+  // change here means a change of pane, and #content is not one.
+  const skipToContent = useCallback((event) => {
+    event.preventDefault();
+    mainRef.current?.focus();
+  }, []);
+
   const scrollMore = useCallback(() => {
     const el = mainRef.current;
     el?.scrollBy({ top: el.clientHeight * 0.8, behavior: reduce ? "auto" : "smooth" });
@@ -490,6 +503,10 @@ export default function App() {
 
   return (
     <>
+      <a href="#content" onClick={skipToContent} className="skip-link">
+        Skip to content
+      </a>
+
       {/*
         The mat covers the whole window and the court is marked out in the
         middle of it. The furniture sits on the mat outside the lines, the way
@@ -502,7 +519,13 @@ export default function App() {
             the four links cost the court a fifth of a phone's height. */}
         <header className="flex flex-wrap items-baseline justify-between gap-x-8">
           <h1 className="m-0 whitespace-nowrap text-[19px] font-semibold tracking-[-0.035em] md:text-[21px]">
-            <a href="#serve">Bank Leelathanapipat</a>
+            <a
+              href="#serve"
+              translate="no"
+              className="underline-offset-[5px] hover:underline hover:decoration-[1.5px]"
+            >
+              Bank Leelathanapipat
+            </a>
           </h1>
 
           <nav aria-label="Panes">
@@ -536,6 +559,10 @@ export default function App() {
               pane fits and fall to zero when it does not. */}
           <main
             ref={mainRef}
+            id="content"
+            // In the tab order, so a pane taller than the court can be scrolled
+            // from the keyboard, and so the skip link has somewhere to land.
+            tabIndex={0}
             onScroll={onMainScroll}
             // Where it sits on the court, and its padding, are in index.css,
             // in the court's own units.
