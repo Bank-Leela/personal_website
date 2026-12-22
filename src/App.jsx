@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AnimatePresence, MotionConfig, motion, useReducedMotion } from "motion/react";
 import Court from "./components/Court";
+import Play from "./components/Play";
 import Shuttle from "./components/Shuttle";
 
 const EMAIL = "nleelath@uwaterloo.ca";
@@ -11,6 +12,7 @@ const PANES = [
   { id: "record", label: "Record" },
   { id: "builds", label: "Builds" },
   { id: "off-court", label: "Off Court" },
+  { id: "play", label: "Play" },
 ];
 
 /* The old site's anchors, kept working so existing links and the sitemap do not
@@ -573,7 +575,14 @@ const OffCourt = () => (
   </div>
 );
 
-const CONTENT = { serve: Serve, record: Record, builds: Builds, "off-court": OffCourt };
+const CONTENT = {
+  serve: Serve,
+  record: Record,
+  builds: Builds,
+  "off-court": OffCourt,
+  // Not a pane of text: the game takes the whole court (see below).
+  play: null,
+};
 
 function readPane() {
   const hash = window.location.hash.replace("#", "");
@@ -612,6 +621,11 @@ export default function App() {
     return () => window.clearTimeout(t);
   }, [shot]);
 
+  // A reading is of the page's shuttle, so it goes when that is put away.
+  useEffect(() => {
+    if (pane === "play") setShot(null);
+  }, [pane]);
+
   // A layout effect, so the attribute lands before any child's passive effect
   // runs. React fires children's effects first, and the shuttle reads its
   // colours from the stylesheet when the court changes; with a plain effect it
@@ -644,6 +658,8 @@ export default function App() {
       event.preventDefault();
       history.replaceState(null, "", id === "serve" ? " " : `#${id}`);
       setPane(id);
+      // The Play pane has its own shuttle, and the page's is put away for it.
+      if (id === "play") return;
       // The shuttle carries the change: one smash across the incoming pane.
       paneSmash.current = true;
       setSmashToken((n) => n + 1);
@@ -652,6 +668,10 @@ export default function App() {
   );
 
   const smash = useCallback(() => setSmashToken((n) => n + 1), []);
+
+  // On the Play pane the footer button starts a new match instead.
+  const [restartToken, setRestartToken] = useState(0);
+  const restart = useCallback(() => setRestartToken((n) => n + 1), []);
 
   // A pane taller than the court scrolls inside <main>, and nothing else on the
   // page says so: there is no scrollbar on a phone or a trackpad Mac, and the
@@ -804,7 +824,11 @@ export default function App() {
           </nav>
         </header>
 
-        <section aria-label="Court" className="court-box relative min-h-0">
+        <section
+          aria-label="Court"
+          data-play={pane === "play" || undefined}
+          className="court-box relative min-h-0"
+        >
           <Court />
           {/* Centred with `my-auto` on the pane, not `items-center` here:
               centring pushes overflow out of BOTH ends, and the half above the
@@ -823,22 +847,30 @@ export default function App() {
             className="court-scroll overflow-y-auto overflow-x-hidden"
           >
             <AnimatePresence mode="wait">
-              <motion.div
-                key={pane}
-                variants={GROUP}
-                initial={reduce ? false : "hidden"}
-                animate="shown"
-                exit={reduce ? undefined : { opacity: 0, y: -10, transition: { duration: 0.2 } }}
-                ref={paneRef}
-                // The entrance slides items up into place. A transform is not a
-                // resize, so the observer never sees it settle; check again.
-                onAnimationComplete={measure}
-                className="my-auto w-full shrink-0"
-              >
-                <Pane />
-              </motion.div>
+              {Pane && (
+                <motion.div
+                  key={pane}
+                  variants={GROUP}
+                  initial={reduce ? false : "hidden"}
+                  animate="shown"
+                  exit={reduce ? undefined : { opacity: 0, y: -10, transition: { duration: 0.2 } }}
+                  ref={paneRef}
+                  // The entrance slides items up into place. A transform is not a
+                  // resize, so the observer never sees it settle; check again.
+                  onAnimationComplete={measure}
+                  className="my-auto w-full shrink-0"
+                >
+                  <Pane />
+                </motion.div>
+              )}
             </AnimatePresence>
           </main>
+
+          {/* The game plays across the whole court, seen from the side, and
+              fades the lines out in favour of its own. */}
+          <AnimatePresence>
+            {pane === "play" && <Play key="play" restartToken={restartToken} />}
+          </AnimatePresence>
 
           {/* Two words, set into the back line where the net meets it. Below
               the court it sat where the shuttle comes to rest, and a click
@@ -901,10 +933,10 @@ export default function App() {
             </div>
             <button
               type="button"
-              onClick={smash}
+              onClick={pane === "play" ? restart : smash}
               className="rounded-full border border-rule px-3.5 py-1 text-[13px] tracking-[0.01em] text-ink transition-colors hover:border-ink"
             >
-              Smash
+              {pane === "play" ? "New match" : "Smash"}
             </button>
           </div>
         </footer>
@@ -917,7 +949,7 @@ export default function App() {
 
       <div className="arena" aria-hidden="true" />
 
-      <Shuttle smashToken={smashToken} court={court} onShot={onShot} />
+      <Shuttle smashToken={smashToken} court={court} onShot={onShot} parked={pane === "play"} />
     </MotionConfig>
   );
 }

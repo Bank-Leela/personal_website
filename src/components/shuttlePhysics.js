@@ -66,11 +66,18 @@ const GYRATION2 = (LENGTH * 0.26) ** 2; // radius of gyration squared, px^2
 const FRICTION_CORK = 0.15;
 const FRICTION_SKIRT = 0.6;
 const BOUNCE_FLOOR = 0.5; // the cork's one bounce off the floor
-const BOUNCE_WALL = 0.55; // the cork off a wall or the ceiling
+const BOUNCE_WALL = 0.3; // the cork off a wall or the ceiling: a thud, not a ricochet
 const BOUNCE_SKIRT = 0.3; // the skirt, hitting anything hard
+// However hard it hits, this is the most it comes back with, in multiples of
+// its terminal velocity: the skirt folds and soaks up the rest. Without a
+// limit a smash came off the far wall at a third of the speed it arrived with,
+// which after crossing half a court was still enough to carry it back to the
+// middle, like a rubber ball.
+const REBOUND_WALL = 0.5;
+const REBOUND_FLOOR = 1;
 const ROCK = 0.2; // the skirt's rim slapping down as it falls over
 const GRIP_FLOOR = 0.7; // sideways speed kept through the floor bounce
-const GRIP_WALL = 0.85;
+const GRIP_WALL = 0.5; // a wall takes half of what it was sliding along it with, too
 const DEAD_BOUNCE_MS = 0.55; // m/s of bounce not worth keeping
 const HARD_MS = 1; // m/s into a wall above which it bounces, not leans
 const SLAM = 1.5; // times terminal velocity; faster than this is thrown, not fallen
@@ -78,6 +85,8 @@ const ROCK_MS = 0.3; // m/s below which the rim just stays down
 const NUDGE = 4.5; // rad/s; the least a landed shuttle starts falling over at
 const SLOP = 1; // px within which a second point is about to touch
 const SOLVER_PASSES = 4;
+
+export const SMASH_KMH = 500; // near the fastest smash ever recorded
 
 /** Everything that depends on the size of the window. */
 export function makeWorld(width, height) {
@@ -91,6 +100,8 @@ export function makeWorld(width, height) {
     ppm,
     gravity,
     drag: GRAVITY_MS2 / (TERMINAL_MS * TERMINAL_MS) / ppm,
+    terminal: TERMINAL_MS * ppm,
+    smashSpeed: (SMASH_KMH / 3.6) * ppm,
     timeScale: Math.max(1, Math.sqrt(FEEL_GRAVITY / gravity)),
     deadBounce: DEAD_BOUNCE_MS * ppm,
     hardSpeed: HARD_MS * ppm,
@@ -118,6 +129,32 @@ export function launch(body) {
   body.canBounce = true;
   body.rebounding = false;
   body.grounded = false;
+}
+
+/**
+ * Smash it, away from the nearer side wall, at 500 km/h.
+ *
+ * Across a wide window it goes flat and hard. An upright one is a short court
+ * across and a long one up, so there it is lifted instead, at the top of the
+ * far side, to fly the length of the screen and come down.
+ *
+ * A racket turns a shuttle round in a few thousandths of a second, so it
+ * leaves already pointing the way it is going. Left to swing round in flight,
+ * it scraped the floor on the way out whenever it had been lying the other
+ * way, and those smashes flew a quarter lower than the rest.
+ */
+export function smash(s, w, random = Math.random) {
+  const dir = s.x > w.width * 0.5 ? -1 : 1;
+  const across = dir > 0 ? w.width - s.x : s.x;
+  const lift =
+    w.height > w.width
+      ? Math.atan2(s.y * (0.7 + 0.2 * random()), across * 0.8)
+      : 0.16 + random() * 0.14;
+  s.vx = w.smashSpeed * Math.cos(lift) * dir;
+  s.vy = -w.smashSpeed * Math.sin(lift);
+  s.angle = Math.atan2(s.vy, s.vx);
+  s.spin = 0;
+  launch(s);
 }
 
 // Inward normal (nx, ny) and offset k, so that nx*x + ny*y + k is the distance
@@ -244,8 +281,10 @@ export function substep(s, w, h, random = Math.random) {
 
     if (hard) {
       // Straight back off the surface, keeping its heading (see the top).
-      s.vx += (1 + bounce) * approach * nx;
-      s.vy += (1 + bounce) * approach * ny;
+      const limit = (floor ? REBOUND_FLOOR : REBOUND_WALL) * w.terminal;
+      const back = Math.min(bounce * approach, limit);
+      s.vx += (approach + back) * nx;
+      s.vy += (approach + back) * ny;
       const along = s.vx * -ny + s.vy * nx;
       const lost = (1 - (floor ? GRIP_FLOOR : GRIP_WALL)) * along;
       s.vx -= lost * -ny;

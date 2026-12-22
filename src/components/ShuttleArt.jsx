@@ -13,6 +13,10 @@ import { ART } from "./shuttleBody";
  * each frame; nothing here re-renders. The origin of that transform is the
  * shuttle's own origin, which the viewBox puts at (-box.x, -box.y).
  *
+ * The page's shuttle is fixed over the whole window; the Play pane places a
+ * second one inside its own box, through `className`. Their gradients share
+ * ids, which is harmless: the two sets are identical.
+ *
  * Gradients only, no filters: a blur would have to be rasterised again every
  * frame the shuttle is stretched by its speed.
  */
@@ -23,7 +27,7 @@ const EDGE = "rgba(40, 40, 46, 0.5)"; // the hairline round a white thing on a p
 const STRAW = "#ecd9ae";
 const STRAW_EDGE = "#9c8250";
 
-const ShuttleArt = forwardRef(function ShuttleArt(_, ref) {
+const ShuttleArt = forwardRef(function ShuttleArt({ className = "pointer-events-none fixed left-0 top-0 z-20" }, ref) {
   return (
     <svg
       ref={ref}
@@ -32,7 +36,7 @@ const ShuttleArt = forwardRef(function ShuttleArt(_, ref) {
       viewBox={`${box.x} ${box.y} ${box.width} ${box.height}`}
       width={box.width}
       height={box.height}
-      className="pointer-events-none fixed left-0 top-0 z-20"
+      className={className}
       style={{
         // Hidden until Shuttle.jsx has placed it; with reduced motion it never
         // does, and there is no shuttle at all.

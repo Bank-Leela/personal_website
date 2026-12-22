@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import ShuttleArt from "./ShuttleArt";
 import { ART, LENGTH, REST_TILT } from "./shuttleBody";
-import { launch, makeBody, makeWorld, substep } from "./shuttlePhysics";
+import { SMASH_KMH, launch, makeBody, makeWorld, smash, substep } from "./shuttlePhysics";
 
 /**
  * A shuttlecock that lives on the page permanently. You can grab it, throw it,
@@ -24,18 +24,21 @@ import { launch, makeBody, makeWorld, substep } from "./shuttlePhysics";
  * Words it flies through are lit for a moment through the CSS Custom Highlight
  * API, which needs no DOM mutation.
  *
- * A smash is launched at 500 km/h, near the fastest ever recorded, and the
- * physics does the rest: it is down to roughly 107 km/h a tenth of a second of
- * its own time later and 48 km/h by three tenths, which is the same collapse a
- * real smash undergoes crossing a court.
+ * A full-court smash is launched at 500 km/h, near the fastest ever recorded,
+ * and the physics does the rest: it is down to roughly 107 km/h a tenth of a
+ * second of its own time later and 48 km/h by three tenths, which is the same
+ * collapse a real smash undergoes crossing a court.
  *
  * At that speed a frame covers some 250px, so each frame is integrated in
  * substeps fine enough to keep drag stable and to land contacts in the right
  * place, and the text underneath is sampled along the path travelled rather
  * than at a single point, or the shuttle would skip whole words.
+ *
+ * On the Play pane the match has a shuttle of its own, so this one is
+ * `parked`: hidden, still, and out of the way of the pointer, until the
+ * visitor leaves the pane, when it is smashed back into play from where it lay.
  */
 
-const SMASH_KMH = 500; // near the fastest smash ever recorded
 const MAX_THROW_KMH = 500; // a thrown shuttle cannot beat the hardest smash
 const MIN_THROW_KMH = 15; // slower than this it was put down, not thrown
 const THROW_GAIN = 4.2; // pointer speed to shuttle speed
@@ -127,9 +130,9 @@ function wordRangeAt(x, y) {
 
 /**
  * `onShot` hears every shot as it leaves, smashed or thrown, with its speed in
- * km/h, for the page's speed gun.
+ * km/h, for the page's speed gun. `parked` puts the shuttle away.
  */
-export default function Shuttle({ smashToken = 0, court, onShot }) {
+export default function Shuttle({ smashToken = 0, court, onShot, parked = false }) {
   const canvasRef = useRef(null);
   const artRef = useRef(null);
   const modelCanvasRef = useRef(null);
@@ -139,6 +142,8 @@ export default function Shuttle({ smashToken = 0, court, onShot }) {
   // Read when a shot leaves, so a new callback never restarts the simulation.
   const onShotRef = useRef(onShot);
   onShotRef.current = onShot;
+  const parkedRef = useRef(parked);
+  const parkRef = useRef(null);
 
   /*
    * The streak's colour is read from the stylesheet rather than passed in, so
@@ -169,7 +174,7 @@ export default function Shuttle({ smashToken = 0, court, onShot }) {
     // Everything below is derived from the px/metre scale, so the shuttle obeys
     // the same real quantities whatever the window size.
     let world = makeWorld(width, height);
-    let smashSpeed = (SMASH_KMH / 3.6) * world.ppm;
+    let smashSpeed = world.smashSpeed; // what the streak and the stretch are measured against
     let maxThrow = (MAX_THROW_KMH / 3.6) * world.ppm;
     let sleepSpeed = SLEEP_MS * world.ppm;
     let hitSpeed = HIT_MS * world.ppm;
@@ -203,7 +208,7 @@ export default function Shuttle({ smashToken = 0, court, onShot }) {
       model?.resize(width, height, dpr);
 
       world = makeWorld(width, height);
-      smashSpeed = (SMASH_KMH / 3.6) * world.ppm;
+      smashSpeed = world.smashSpeed;
       maxThrow = (MAX_THROW_KMH / 3.6) * world.ppm;
       sleepSpeed = SLEEP_MS * world.ppm;
       hitSpeed = HIT_MS * world.ppm;
@@ -450,6 +455,7 @@ export default function Shuttle({ smashToken = 0, court, onShot }) {
     };
 
     function wake() {
+      if (parkedRef.current) return;
       restingSince = 0;
       if (!frame) {
         last = performance.now();
@@ -477,7 +483,7 @@ export default function Shuttle({ smashToken = 0, court, onShot }) {
      * transparent to clicks and every link underneath keeps working.
      */
     const onHover = (e) => {
-      if (grabbed) return;
+      if (grabbed || parkedRef.current) return;
       const over = near(e.clientX, e.clientY);
       canvas.style.pointerEvents = over ? "auto" : "none";
       canvas.style.cursor = over ? "grab" : "auto";
@@ -491,7 +497,7 @@ export default function Shuttle({ smashToken = 0, court, onShot }) {
      * shuttle could not be picked up on a phone at all.
      */
     const onDown = (e) => {
-      if (grabbed || e.button !== 0 || !near(e.clientX, e.clientY)) return;
+      if (parkedRef.current || grabbed || e.button !== 0 || !near(e.clientX, e.clientY)) return;
       e.stopPropagation();
       grabbed = true;
       heldSpin = 0;
@@ -572,22 +578,39 @@ export default function Shuttle({ smashToken = 0, court, onShot }) {
     };
     document.addEventListener("visibilitychange", onVisibility);
 
-    const repaint = () => render(Math.hypot(shuttle.vx, shuttle.vy));
+    const repaint = () => {
+      if (!parkedRef.current) render(Math.hypot(shuttle.vx, shuttle.vy));
+    };
     repaintRef.current = repaint;
 
     smashRef.current = () => {
-      const dir = shuttle.x > width * 0.5 ? -1 : 1;
-      // Flat and hard across a wide window. An upright one is a short court
-      // across and a long one up, so there it is lifted, to fly the length of
-      // the screen and come down, where a flat one only rattled between the
-      // two side walls.
-      const lift = height > width ? 0.95 + Math.random() * 0.3 : 0.16 + Math.random() * 0.14;
-      shuttle.vx = smashSpeed * Math.cos(lift) * dir;
-      shuttle.vy = -smashSpeed * Math.sin(lift);
+      if (parkedRef.current) return;
+      smash(shuttle, world);
       trail = [];
-      launch(shuttle);
       wake();
       onShotRef.current?.({ kind: "smash", kmh: SMASH_KMH });
+    };
+
+    parkRef.current = (on) => {
+      if (on) {
+        cancelAnimationFrame(frame);
+        frame = 0;
+        if (grabbed && pointerId !== null && canvas.hasPointerCapture(pointerId)) {
+          canvas.releasePointerCapture(pointerId);
+        }
+        grabbed = false;
+        pointerId = null;
+        trail = [];
+        ctx.clearRect(0, 0, width, height);
+        canvas.style.pointerEvents = "none";
+        canvas.style.cursor = "auto";
+        art.style.visibility = "hidden";
+        modelCanvas.style.visibility = "hidden";
+      } else {
+        modelCanvas.style.visibility = "";
+        render(Math.hypot(shuttle.vx, shuttle.vy));
+        wake();
+      }
     };
 
     resize();
@@ -612,6 +635,7 @@ export default function Shuttle({ smashToken = 0, court, onShot }) {
       cancelAnimationFrame(frame);
       smashRef.current = null;
       repaintRef.current = null;
+      parkRef.current = null;
       window.removeEventListener("pointermove", onHover);
       window.removeEventListener("pointerdown", onDown, { capture: true });
       window.removeEventListener("touchstart", onTouchStart);
@@ -636,6 +660,13 @@ export default function Shuttle({ smashToken = 0, court, onShot }) {
       art.style.visibility = "hidden";
     };
   }, []);
+
+  // Before the smash below, so that leaving the Play pane wakes the shuttle
+  // first and the smash then sends it back into play.
+  useEffect(() => {
+    parkedRef.current = parked;
+    parkRef.current?.(parked);
+  }, [parked]);
 
   useEffect(() => {
     if (smashToken > 0) smashRef.current?.();
