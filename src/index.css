@@ -554,3 +554,20 @@ button:focus-visible {
     transition-duration: 0.001ms !important;
   }
 }
+
+/*
+  The speed readout in the footer (SpeedGun in App.jsx). Short, it drops the
+  shot's name and the best; when it has to sit over the "Court" label, the
+  label steps aside until it goes.
+*/
+.gun[data-compact] .gun-extra {
+  display: none;
+}
+
+.court-label {
+  transition: opacity 180ms ease;
+}
+
+.gun-anchor[data-cover] + [role="group"] .court-label {
+  opacity: 0;
+}

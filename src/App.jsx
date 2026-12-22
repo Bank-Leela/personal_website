@@ -313,31 +313,122 @@ const KMH = new Intl.NumberFormat(undefined, { maximumFractionDigits: 0 });
 
 /*
   The radar readout a broadcast puts up after a hard hit: how fast the last
-  shot left, and the fastest of the visit when this one was not it. It rises
-  out of the corner above the Smash button and goes again after a few seconds.
-  Screen readers hear it through the live region in App, not from here.
+  shot left, and the fastest of the visit when this one was not it. It comes up
+  in the footer, on the mat beside the court controls, and goes again after a
+  few seconds. Screen readers hear it through the live region in App, not from
+  here.
+
+  It used to rise out of the corner above the Smash button, which is inside the
+  court, so it landed on whatever card was in that corner, and on a phone on
+  the footer links too. Now it only goes where the footer row is empty. How
+  much room that is depends on how the footer has wrapped, so it is measured:
+  beside the controls if the reading fits there whole; then the same without
+  the shot's name and the best; then over the "Court" label, which steps aside
+  while it shows (the discs read as surfaces without it), whole and then short.
+  On the few widths where the footer is one full row and none of that fits, it
+  is not drawn at all rather than laid over a link; the live region still says
+  it.
 */
+const GUN_GAP = 16;
+
 function SpeedGun({ shot, best }) {
+  const anchorRef = useRef(null);
+  const sizeRef = useRef(null);
+  const [fit, setFit] = useState(null);
+
+  const place = useCallback((id) => {
+    const anchor = anchorRef.current;
+    const gun = anchor?.querySelector(".gun");
+    if (!gun) return;
+    // Measured whole, once per reading: the short form only hides parts of it.
+    if (!sizeRef.current || sizeRef.current.id !== id) {
+      const parts = [...gun.querySelectorAll(".gun-extra")];
+      const gap = parseFloat(getComputedStyle(gun).columnGap) || 0;
+      sizeRef.current = {
+        id,
+        whole: gun.offsetWidth,
+        short: gun.offsetWidth - parts.reduce((w, e) => w + e.offsetWidth + gap, 0),
+      };
+    }
+    const { whole, short } = sizeRef.current;
+    const controls = anchor.parentElement.getBoundingClientRect();
+    const swatch = anchor.parentElement.querySelector(".swatch").getBoundingClientRect();
+    const label = anchor.parentElement.querySelector(".court-label").getBoundingClientRect();
+    const footer = anchor.closest("footer");
+    // Where the empty run on the controls' row starts: the page margin, or the
+    // end of the last footer link on the same row.
+    let start = footer.getBoundingClientRect().left;
+    for (const a of footer.querySelectorAll("ul a")) {
+      const r = a.getBoundingClientRect();
+      if (r.bottom > controls.top && r.top < controls.bottom) start = Math.max(start, r.right + GUN_GAP / 2);
+    }
+    const beside = controls.left - GUN_GAP - start;
+    const labelGap = swatch.left - label.right;
+    const over = swatch.left - labelGap - start;
+    const options = [
+      { cover: false, compact: false, room: beside, need: whole },
+      { cover: false, compact: true, room: beside, need: short },
+      { cover: true, compact: false, room: over, need: whole },
+      { cover: true, compact: true, room: over, need: short },
+    ];
+    const pick = options.find((o) => o.need <= o.room);
+    if (!pick) {
+      setFit({ id, hidden: true, compact: true, cover: false, right: controls.width + GUN_GAP });
+      return;
+    }
+    setFit({
+      id,
+      hidden: false,
+      compact: pick.compact,
+      cover: pick.cover,
+      right: pick.cover ? controls.right - swatch.left + labelGap : controls.width + GUN_GAP,
+    });
+  }, []);
+
+  // Before paint, so a reading never shows in the wrong place first.
+  useLayoutEffect(() => {
+    if (!shot) return undefined;
+    place(shot.id);
+    const onResize = () => place(shot.id);
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, [shot, place]);
+
+  // A new reading is placed before it paints. One that is going keeps the
+  // place it had, rather than jumping back to the default as it fades.
+  const placed = shot ? (fit && fit.id === shot.id ? fit : null) : fit;
+
   return (
-    <AnimatePresence>
-      {shot && (
-        <motion.div
-          key={shot.id}
-          aria-hidden="true"
-          initial={{ opacity: 0, y: 8 }}
-          animate={{ opacity: 1, y: 0, transition: { duration: 0.25, ease: [0.16, 1, 0.3, 1] } }}
-          exit={{ opacity: 0, transition: { duration: 0.18 } }}
-          className="card pointer-events-none absolute bottom-full right-0 mb-3 flex items-baseline gap-2.5 whitespace-nowrap px-3.5 py-2"
-        >
-          <span className="kicker">{shot.kind === "smash" ? "Smash" : "Throw"}</span>
-          <span className="figure text-[1.75rem]">{KMH.format(shot.kmh)}</span>
-          <span className="kicker">km/h</span>
-          {best > shot.kmh + 0.5 && (
-            <span className="kicker border-l border-rule pl-2.5">Best {KMH.format(best)}</span>
-          )}
-        </motion.div>
-      )}
-    </AnimatePresence>
+    <div
+      ref={anchorRef}
+      aria-hidden="true"
+      data-cover={(shot && placed?.cover) || undefined}
+      className="gun-anchor pointer-events-none absolute inset-y-0 flex items-center"
+      style={{
+        right: placed ? placed.right : `calc(100% + ${GUN_GAP}px)`,
+        visibility: placed?.hidden ? "hidden" : undefined,
+      }}
+    >
+      <AnimatePresence>
+        {shot && (
+          <motion.div
+            key={shot.id}
+            data-compact={placed?.compact || undefined}
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0, transition: { duration: 0.25, ease: [0.16, 1, 0.3, 1] } }}
+            exit={{ opacity: 0, transition: { duration: 0.18 } }}
+            className="gun card flex w-max items-baseline gap-2.5 whitespace-nowrap px-3.5 py-1.5"
+          >
+            <span className="gun-extra kicker">{shot.kind === "smash" ? "Smash" : "Throw"}</span>
+            <span className="figure text-[1.75rem]">{KMH.format(shot.kmh)}</span>
+            <span className="kicker">km/h</span>
+            {best > shot.kmh + 0.5 && (
+              <span className="gun-extra kicker border-l border-rule pl-2.5">Best {KMH.format(best)}</span>
+            )}
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
   );
 }
 
@@ -792,7 +883,7 @@ export default function App() {
           <div className="relative ml-auto flex items-center gap-x-5">
             <SpeedGun shot={shot} best={best} />
             <div role="group" aria-label="Court surface" className="flex items-center gap-x-3.5">
-              <span aria-hidden="true" className="kicker">
+              <span aria-hidden="true" className="court-label kicker">
                 Court
               </span>
               {COURTS.map((c) => (
